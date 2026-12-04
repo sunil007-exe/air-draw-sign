@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirDraw Sign Language</title>
+<style>
+:root{
+  --bg:#dcebd7; --bg2:#cfe3cc; --surface:#f1f7ec; --ink:#1f3d2d; --ink-soft:#4f6d5b;
+  --leaf:#3f7d58; --leaf-deep:#2a5a3e; --sun:#f3bf3c; --sun-deep:#c98f0a; --sky:#79c9de; --bloom:#e9788f;
+  --on-leaf:#f6fbf2; --shadow:rgba(31,61,45,.22); --light:rgba(255,255,255,.95);
+  --clay-out:9px 9px 20px var(--shadow),-7px -7px 16px var(--light),inset 0 -3px 7px rgba(31,61,45,.07);
+  --clay-in:inset 5px 5px 11px var(--shadow),inset -5px -5px 11px var(--light);
+  --clay-press:inset 4px 4px 9px var(--shadow),inset -3px -3px 8px var(--light);
+  --font:ui-rounded,"SF Pro Rounded","Nunito","Varela Round","Trebuchet MS",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#16241c; --bg2:#12201a; --surface:#1f3328; --ink:#e4f1e2; --ink-soft:#9bb8a5;
+    --leaf:#5fb27f; --leaf-deep:#8fd6a8; --sun:#f3c94f; --sun-deep:#f3c94f; --sky:#79c9de; --bloom:#f08fa3;
+    --on-leaf:#0f1f16; --shadow:rgba(0,0,0,.5); --light:rgba(255,255,255,.06);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--font);color:var(--ink);background:linear-gradient(160deg,var(--bg),var(--bg2));min-height:100vh;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));line-height:1.45}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:20px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:clamp(1.4rem,2.6vw,2rem);font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+h1 svg{width:34px;height:34px;flex:none}
+h2{margin:0 0 12px;font-size:1.05rem;font-weight:800}
+.pills{display:flex;gap:10px;flex-wrap:wrap}
+.pill{padding:6px 14px;border-radius:999px;background:var(--surface);box-shadow:var(--clay-out);font-size:.85rem;font-weight:700;display:flex;gap:8px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ink-soft)}
+.dot.ok{background:var(--leaf)} .dot.warn{background:var(--sun)} .dot.bad{background:var(--bloom)}
+
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:22px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:1fr}}
+.card{background:var(--surface);border-radius:32px;padding:20px;box-shadow:var(--clay-out)}
+
+/* stage */
+.frame{position:relative;border-radius:30px;overflow:hidden;background:#101c15;box-shadow:var(--clay-in);aspect-ratio:4/3;width:100%}
+.frame video,.frame canvas{position:absolute;inset:0;width:100%;height:100%}
+.frame video{object-fit:cover;transform:scaleX(-1)}
+.chip{background:rgba(16,28,21,.72);color:#f3faf0;border-radius:16px;padding:8px 14px;font-weight:700;backdrop-filter:blur(4px)}
+.hud-tl{position:absolute;left:12px;top:12px;min-width:200px;max-width:70%}
+.hud-tl .label{font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:10px;border-radius:6px;background:rgba(255,255,255,.2);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--sun);border-radius:6px}
+.hud-tr{position:absolute;right:12px;top:12px;text-align:right;font-size:.85rem}
+.sentence{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:46px;font-size:1rem}
+.sentence .count{opacity:.7;font-size:.85rem;margin-right:4px}
+.sentence .w{background:var(--leaf);color:var(--on-leaf);border-radius:12px;padding:2px 10px}
+.sentence.flash{box-shadow:0 0 0 3px var(--sun)}
+.sentence .hint{opacity:.7;font-weight:600}
+.toast{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);background:var(--leaf-deep);color:var(--on-leaf);padding:8px 16px;border-radius:14px;font-weight:700;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
+.toast.show{opacity:1}
+.cover{position:absolute;inset:0;background:rgba(16,28,21,.86);color:#f3faf0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center}
+.cover[hidden],.cheat[hidden]{display:none}
+.cover p{margin:0;max-width:42ch}
+.cheat{position:absolute;inset:0;background:rgba(16,28,21,.95);color:#f3faf0;padding:18px 22px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-content:start;font-size:.9rem}
+.cheat h3{margin:0 0 8px;color:var(--sun)}
+.cheat ul{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.cheat kbd{background:rgba(255,255,255,.14);border-radius:6px;padding:0 6px;font-family:inherit;font-weight:800}
+
+.btn{border:0;cursor:pointer;border-radius:20px;padding:10px 16px;font-weight:800;background:var(--surface);box-shadow:var(--clay-out);transition:box-shadow .12s,transform .12s}
+.btn:active{box-shadow:var(--clay-press);transform:translateY(1px)}
+.btn.primary{background:var(--leaf);color:var(--on-leaf)}
+.btn.sun{background:var(--sun);color:#3a2c00}
+.btn[aria-pressed="true"]{box-shadow:var(--clay-press);background:var(--sky);color:#0f2a33}
+.btn small{opacity:.65;font-weight:700;margin-left:4px}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.toolbar .sep{flex:1}
+
+/* dictionary */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{border-radius:20px;padding:10px 12px;background:var(--surface);box-shadow:var(--clay-out);transition:box-shadow .15s,background .15s}
+.tile.active{box-shadow:var(--clay-press);background:color-mix(in srgb,var(--sun) 40%,var(--surface))}
+.tile .name{font-weight:800;font-size:.9rem}
+.tile .word{font-size:.85rem;color:var(--ink-soft)}
+.tile.control .word{color:var(--bloom);font-weight:800}
+.fingers{display:flex;gap:4px;margin-bottom:6px}
+.fingers span{width:9px;height:16px;border-radius:5px;background:var(--bg2);box-shadow:inset 1px 1px 2px var(--shadow)}
+.fingers span.on{background:var(--leaf);box-shadow:none}
+.fingers span:first-child{height:11px;margin-top:5px}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:220px;overflow:auto;font-size:.9rem}
+.log li{padding:8px 12px;border-radius:14px;background:var(--bg);box-shadow:var(--clay-in)}
+.log time{color:var(--ink-soft);font-size:.78rem;margin-right:8px}
+.empty{color:var(--ink-soft);font-size:.9rem;margin:0}
+aside{display:grid;gap:22px}
+footer{color:var(--ink-soft);font-size:.85rem;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="var(--sun)"/><path d="M20 31V19" stroke="var(--leaf-deep)" stroke-width="3" stroke-linecap="round"/><path d="M20 21c0-6 4-9 10-9 0 6-4 9-10 9Z" fill="var(--leaf)"/><path d="M20 24c0-5-3-8-9-8 0 5 3 8 9 8Z" fill="var(--leaf-deep)"/></svg>
+      AirDraw Sign Language
+    </h1>
+    <div class="pills" aria-label="Status">
+      <span class="pill"><span class="dot" id="dotCam"></span><span id="txtCam">Camera off</span></span>
+      <span class="pill"><span class="dot" id="dotTts"></span><span id="txtTts">Speech</span></span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main>
+      <section class="card" aria-label="Camera">
+        <div class="frame" id="frame">
+          <video id="video" playsinline muted></video>
+          <canvas id="draw"></canvas>
+          <canvas id="overlay"></canvas>
+          <div class="chip hud-tl"><div class="label" id="hudLabel">Show one hand</div><div class="bar"><i id="hudBar"></i></div></div>
+          <div class="chip hud-tr"><div>FPS <b id="hudFps">0</b></div><div>MODE <b id="hudMode">WORDS</b></div><div id="hudTts">TTS MANUAL</div></div>
+          <div class="chip sentence" id="sentence" aria-live="polite"></div>
+          <div class="toast" id="toast" role="status"></div>
+          <div class="cheat" id="cheat" hidden>
+            <div><h3>Gestures</h3><ul id="cheatGestures"></ul></div>
+            <div><h3>Keys</h3><ul id="cheatKeys"></ul></div>
+          </div>
+          <div class="cover" id="cover">
+            <p id="coverMsg">Hold one hand in front of the camera. Everything runs on your computer.</p>
+            <button class="btn sun" id="btnStart">Start camera</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <button class="btn primary" data-act="speak">Speak<small>Space</small></button>
+          <button class="btn" data-act="delete">Delete word<small>Backspace</small></button>
+          <button class="btn" data-act="clear">Clear<small>C</small></button>
+          <button class="btn" data-act="mode" id="btnMode" aria-pressed="false">Draw mode<small>D</small></button>
+          <button class="btn" data-act="instant" id="btnInstant" aria-pressed="false">Instant speak<small>M</small></button>
+          <span class="sep"></span>
+          <button class="btn" data-act="undo">Undo stroke<small>U</small></button>
+          <button class="btn" data-act="clearDrawing">Clear drawing<small>X</small></button>
+          <button class="btn" data-act="save">Save drawing<small>S</small></button>
+          <button class="btn" data-act="cheat">Cheat sheet<small>H</small></button>
+        </div>
+      </section>
+    </main>
+    <aside>
+      <section class="card"><h2>Gestures</h2><div class="grid" id="dict"></div></section>
+      <section class="card"><h2>Session</h2><ul class="log" id="log"></ul><p class="empty" id="logEmpty">Words you add and sentences you speak appear here.</p></section>
+    </aside>
+  </div>
+  <footer>Custom 12-gesture vocabulary, not ASL or ISL. Hold a gesture for one second to confirm it.</footer>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const KEYS = "1234567890-=";
+const SHORTCUTS = [["Space","Speak sentence"],["Backspace","Delete last word"],["C","Clear sentence"],["D","Words / Draw mode"],
+  ["X","Clear drawing"],["U","Undo stroke"],["S","Save drawing"],["M","Instant-speak"],["H","Show / hide this sheet"],
+  ["Q","Stop camera"],["1–9, 0, -, =","Simulate gestures 1–12"]];
+
+let G = [], S = {}, patternMap = {}, byKey = {};
+const st = { mode: "WORDS", instant: false, words: [], cheat: false, serverTts: false, running: false, log: [] };
+let landmarker = null, stream = null, raf = 0, lastVideoTime = -1, fps = 0, lastFrame = performance.now(), toastTimer = 0, flashTimer = 0;
+
+/* ---------- config from the Python backend (single source of truth) ---------- */
+async function loadConfig() {
+  const d = await (await fetch("/api/gestures")).json();
+  G = d.gestures; S = d.settings;
+  byKey = Object.fromEntries(G.map(g => [g.key, g]));
+  patternMap = Object.fromEntries(G.filter(g => !g.key.startsWith("thumbs_")).map(g => [g.pattern.join(""), g.key]));
+}
+async function checkTts() {
+  try {
+    const h = await (await fetch("/api/health")).json();
+    st.serverTts = !!h.tts;
+  } catch { st.serverTts = false; }
+  const voice = st.serverTts ? "Offline speech" : ("speechSynthesis" in window ? "Browser speech" : "No speech");
+  $("txtTts").textContent = voice;
+  $("dotTts").className = "dot " + (st.serverTts ? "ok" : ("speechSynthesis" in window ? "warn" : "bad"));
+}
+
+/* ---------- classification (same rules as gesture_classifier.py) ---------- */
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function classify(lm) {
+  const up = [[8,6],[12,10],[16,14],[20,18]].map(([t, p]) => lm[t].y < lm[p].y ? 1 : 0);
+  const thumb = dist(lm[4], lm[17]) > dist(lm[3], lm[17]) ? 1 : 0;
+  const pattern = [thumb, ...up].join("");
+  if (pattern === "10000") {
+    const dy = (lm[4].y - lm[2].y) / (dist(lm[0], lm[9]) || 1);
+    if (dy < -S.thumbDirMin) return "thumbs_up";
+    if (dy > S.thumbDirMin) return "thumbs_down";
+    return null;
+  }
+  return patternMap[pattern] || null;
+}
+
+/* ---------- vote, hold, fire once, cooldown ---------- */
+const builder = {
+  history: [], cand: null, start: 0, fired: false, lastFire: -1e9,
+  reset() { this.history = []; this.cand = null; this.fired = false; },
+  vote() {
+    if (!this.history.length) return null;
+    const counts = new Map();
+    for (const g of this.history) counts.set(g, (counts.get(g) || 0) + 1);
+    const [v, n] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    return n >= Math.floor(this.history.length / 2) + 1 ? v : null;
+  },
+  update(gesture, hand) {
+    if (!hand) { this.reset(); return [null, 0]; }
+    this.history.push(gesture);
+    if (this.history.length > S.voteWindow) this.history.shift();
+    const v = this.vote(), now = performance.now() / 1000;
+    if (v === null) { this.cand = null; this.fired = false; return [null, 0]; }
+    if (v !== this.cand) { this.cand = v; this.start = now; this.fired = false; return [null, 0]; }
+    const el = now - this.start, progress = Math.min(1, el / S.holdSeconds);
+    if (el >= S.holdSeconds && !this.fired && now - this.lastFire >= S.cooldownSeconds) {
+      this.fired = true; this.lastFire = now; return [v, 1];
+    }
+    return [null, progress];
+  },
+};
+
+/* ---------- AirDraw ---------- */
+const drawCv = $("draw"), dctx = drawCv.getContext("2d");
+const air = {
+  strokes: [], cur: [], drawing: false, smooth: [], cursor: null,
+  px(lm) { return lm.map(p => ({ x: p.x * drawCv.width, y: p.y * drawCv.height })); },
+  ratio(p) { const ps = dist(p[0], p[9]); return ps < 1e-6 ? Infinity : dist(p[4], p[8]) / ps; },
+  width() { return S.brushThickness * drawCv.width / 640; },
+  style() { dctx.strokeStyle = dctx.fillStyle = "#19d3e8"; dctx.lineWidth = this.width(); dctx.lineCap = dctx.lineJoin = "round"; },
+  seg(a, b) { this.style(); dctx.beginPath(); dctx.moveTo(a.x, a.y); dctx.lineTo(b.x, b.y); dctx.stroke(); },
+  dot(p) { this.style(); dctx.beginPath(); dctx.arc(p.x, p.y, this.width() / 2, 0, 7); dctx.fill(); },
+  update(lm, active) {
+    if (!lm || !active) { this.cursor = null; if (this.drawing) this.end(); return; }
+    const p = this.px(lm); this.cursor = p[8];
+    const pinch = this.ratio(p) < (this.drawing ? S.pinchRelease : S.pinchRatio);
+    if (pinch) {
+      this.smooth.push(p[8]); if (this.smooth.length > S.smoothPoints) this.smooth.shift();
+      const pt = { x: this.smooth.reduce((s, q) => s + q.x, 0) / this.smooth.length, y: this.smooth.reduce((s, q) => s + q.y, 0) / this.smooth.length };
+      if (!this.drawing) { this.drawing = true; this.cur = [pt]; this.dot(pt); }
+      else { this.seg(this.cur[this.cur.length - 1], pt); this.cur.push(pt); }
+    } else if (this.drawing) this.end();
+  },
+  end() { if (this.cur.length) this.strokes.push(this.cur); this.cur = []; this.drawing = false; this.smooth = []; },
+  redraw() {
+    dctx.clearRect(0, 0, drawCv.width, drawCv.height);
+    for (const s of this.strokes) { if (s.length === 1) this.dot(s[0]); for (let i = 1; i < s.length; i++) this.seg(s[i - 1], s[i]); }
+  },
+  undo() { if (this.drawing) this.end(); if (!this.strokes.length) return false; this.strokes.pop(); this.redraw(); return true; },
+  clear() { this.strokes = []; this.cur = []; this.drawing = false; this.smooth = []; dctx.clearRect(0, 0, drawCv.width, drawCv.height); },
+};
+
+/* ---------- UI helpers ---------- */
+function toast(msg, ms = 2000) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+}
+function logEvent(text) {
+  st.log.unshift({ t: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), text });
+  st.log.length = Math.min(st.log.length, 30);
+  $("log").replaceChildren(...st.log.map(e => { const li = document.createElement("li"); const t = document.createElement("time"); t.textContent = e.t; li.append(t, e.text); return li; }));
+  $("logEmpty").hidden = st.log.length > 0;
+}
+function renderSentence(flash = false) {
+  const el = $("sentence"), nodes = [];
+  const c = document.createElement("span"); c.className = "count"; c.textContent = `${st.words.length}/${S.maxWords}`; nodes.push(c);
+  if (!st.words.length) { const h = document.createElement("span"); h.className = "hint"; h.textContent = "Hold a gesture for 1 second to add a word"; nodes.push(h); }
+  for (const k of st.words) { const w = document.createElement("span"); w.className = "w"; w.textContent = byKey[k].word; nodes.push(w); }
+  el.replaceChildren(...nodes);
+  if (flash) { el.classList.add("flash"); clearTimeout(flashTimer); flashTimer = setTimeout(() => el.classList.remove("flash"), 500); }
+}
+function renderDictionary() {
+  const fingerDots = g => g.pattern.map(v => `<span class="${v ? "on" : ""}"></span>`).join("");
+  $("dict").replaceChildren(...G.map(g => {
+    const d = document.createElement("div"); d.className = "tile" + (g.control ? " control" : ""); d.dataset.key = g.key;
+    d.innerHTML = `<div class="fingers" aria-hidden="true">${fingerDots(g)}</div><div class="name"></div><div class="word"></div>`;
+    d.querySelector(".name").textContent = `${g.id}. ${g.name}`;
+    d.querySelector(".word").textContent = g.control ? `Control: ${g.control === "speak" ? "speak sentence" : "delete last word"}` : g.word;
+    return d;
+  }));
+  $("cheatGestures").replaceChildren(...G.map(g => { const li = document.createElement("li"); li.textContent = `${g.id}. ${g.name}: ${g.control ? "[" + g.word + "]" : g.word}`; return li; }));
+  $("cheatKeys").replaceChildren(...SHORTCUTS.map(([k, a]) => { const li = document.createElement("li"); const kb = document.createElement("kbd"); kb.textContent = k; li.append(kb, " " + a); return li; }));
+}
+let activeKey = null;
+function markActive(key) {
+  if (key === activeKey) return; activeKey = key;
+  document.querySelectorAll(".tile").forEach(t => t.classList.toggle("active", t.dataset.key === key));
+}
+function setCam(state, text) { $("dotCam").className = "dot " + state; $("txtCam").textContent = text; }
+function showCover(msg, button = "Start camera") { $("coverMsg").textContent = msg; $("btnStart").textContent = button; $("cover").hidden = false; }
+
+/* ---------- actions (single handler for gestures, keys and buttons) ---------- */
+async function say(text) {
+  if (!text) return false;
+  if (st.serverTts) {
+    try {
+      const r = await fetch("/api/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      if (r.ok) return true;
+    } catch {}
+  }
+  if ("speechSynthesis" in window) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = 0.95; speechSynthesis.speak(u); return true;
+  }
+  toast("Speech unavailable. Text only.", 3000); return false;
+}
+function speakSentence() {
+  const text = st.words.map(k => byKey[k].speech).filter(Boolean).join(" ");
+  if (!text) return toast("Nothing to speak yet");
+  say(text); logEvent(`Spoke: ${text}`); toast("Speaking");
+}
+function deleteLast() {
+  if (!st.words.length) return toast("Sentence is empty");
+  const k = st.words.pop(); renderSentence(true); logEvent(`Deleted ${byKey[k].word}`);
+}
+function handleGesture(key) {
+  const g = byKey[key];
+  if (g.control === "speak") return speakSentence();
+  if (g.control === "delete") return deleteLast();
+  if (st.words.length >= S.maxWords) return toast(`Sentence is full (${S.maxWords} words)`);
+  st.words.push(key); renderSentence(true); logEvent(`Added ${g.word}`);
+  if (st.instant) say(g.speech);
+}
+function setMode(mode) {
+  st.mode = mode; builder.reset(); air.update(null, false);
+  $("hudMode").textContent = mode; $("btnMode").setAttribute("aria-pressed", mode === "DRAW");
+  $("btnMode").firstChild.textContent = mode === "DRAW" ? "Words mode" : "Draw mode";
+  toast(`${mode} mode`, 1200);
+}
+async function saveDrawing() {
+  if (!air.strokes.length && !air.cur.length) return toast("Nothing drawn yet");
+  const url = drawCv.toDataURL("image/png");
+  try {
+    const r = await fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: url }) });
+    const d = await r.json(); if (!r.ok) throw new Error(d.error);
+    toast(`Saved ${d.file}`, 2800); logEvent(`Saved ${d.file}`);
+  } catch {
+    const a = document.createElement("a"); a.href = url; a.download = `airdraw_${Date.now()}.png`; a.click();
+    toast("Downloaded drawing (server save failed)", 2800);
+  }
+}
+function toggleCheat() { st.cheat = !st.cheat; $("cheat").hidden = !st.cheat; }
+const actions = {
+  speak: speakSentence, delete: deleteLast,
+  clear: () => { st.words = []; renderSentence(); },
+  mode: () => setMode(st.mode === "WORDS" ? "DRAW" : "WORDS"),
+  instant: () => { st.instant = !st.instant; $("btnInstant").setAttribute("aria-pressed", st.instant); $("hudTts").textContent = st.instant ? "TTS AUTO" : "TTS MANUAL"; toast("Instant speak " + (st.instant ? "on" : "off"), 1400); },
+  undo: () => { if (!air.undo()) toast("Nothing to undo", 1200); },
+  clearDrawing: () => air.clear(), save: saveDrawing, cheat: toggleCheat,
+};
+document.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", e => { actions[b.dataset.act](); e.currentTarget.blur(); }));
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  const map = { " ": "speak", backspace: "delete", c: "clear", d: "mode", x: "clearDrawing", u: "undo", s: "save", h: "cheat", m: "instant" };
+  if (map[k]) { e.preventDefault(); actions[map[k]](); }
+  else if (k === "q") stopCamera("Camera stopped.");
+  else if (k === "escape") { st.cheat ? toggleCheat() : stopCamera("Camera stopped."); }
+  else if (KEYS.includes(e.key) && e.key.length === 1 && st.mode === "WORDS" && G.length) handleGesture(G[KEYS.indexOf(e.key)].key);
+});
+
+/* ---------- camera + tracking ---------- */
+async function loadVision() {
+  try { return { mod: await import("/vendor/vision_bundle.mjs"), wasm: "/vendor/wasm" }; }   // optional offline copy
+  catch { return { mod: await import(`${CDN}/vision_bundle.mjs`), wasm: `${CDN}/wasm` }; }
+}
+async function initLandmarker() {
+  if (landmarker) return;
+  const { mod, wasm } = await loadVision();
+  const fileset = await mod.FilesetResolver.forVisionTasks(wasm);
+  const opts = delegate => ({
+    baseOptions: { modelAssetPath: "/hand_landmarker.task", delegate }, runningMode: "VIDEO", numHands: 1,
+    minHandDetectionConfidence: S.minDetection, minHandPresenceConfidence: S.minTracking, minTrackingConfidence: S.minTracking,
+  });
+  try { landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts("GPU")); }
+  catch { landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts("CPU")); }
+}
+async function startCamera() {
+  if (!G.length) return location.reload();   // backend was offline at load: retry from scratch
+  $("btnStart").disabled = true; setCam("warn", "Loading");
+  try {
+    $("coverMsg").textContent = "Loading hand tracker…";
+    await initLandmarker();
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+    const v = $("video"); v.srcObject = stream; await v.play();
+    const w = v.videoWidth || 640, h = v.videoHeight || 480;
+    for (const c of [drawCv, $("overlay")]) { c.width = w; c.height = h; }
+    $("frame").style.aspectRatio = `${w} / ${h}`;
+    air.redraw();
+    stream.getVideoTracks()[0].addEventListener("ended", () => stopCamera("Camera disconnected. Reconnect it, then start again."));
+    st.running = true; lastVideoTime = -1; $("cover").hidden = true; setCam("ok", "Camera on");
+    raf = requestAnimationFrame(tick);
+  } catch (err) {
+    const msg = err.name === "NotAllowedError" ? "Camera access is blocked. Allow it in the address bar, then try again."
+      : err.name === "NotFoundError" ? "No camera found. Connect a webcam, then try again."
+      : err.name === "NotReadableError" ? "The camera is in use by another app. Close it, then try again."
+      : `Could not start: ${err.message || err}. Check that hand_landmarker.task is next to web_server.py and you are online for the first load.`;
+    stopCamera(msg, "bad");
+  } finally { $("btnStart").disabled = false; }
+}
+function stopCamera(msg, dot = "warn") {
+  st.running = false; cancelAnimationFrame(raf);
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  $("video").srcObject = null; builder.reset(); air.update(null, false);
+  $("overlay").getContext("2d").clearRect(0, 0, 9999, 9999);
+  setCam(dot, "Camera off"); showCover(msg, "Start camera");
+}
+const CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+function drawHand(lm) {
+  const c = $("overlay"), ctx = c.getContext("2d"); ctx.clearRect(0, 0, c.width, c.height);
+  if (lm) {
+    ctx.lineWidth = 2; ctx.strokeStyle = "#3ddc84";
+    for (const [a, b] of CONN) { ctx.beginPath(); ctx.moveTo(lm[a].x * c.width, lm[a].y * c.height); ctx.lineTo(lm[b].x * c.width, lm[b].y * c.height); ctx.stroke(); }
+    ctx.fillStyle = "#ff5a6e"; for (const p of lm) { ctx.beginPath(); ctx.arc(p.x * c.width, p.y * c.height, 3, 0, 7); ctx.fill(); }
+  }
+  if (st.mode === "DRAW" && air.cursor) {
+    ctx.lineWidth = 3; ctx.strokeStyle = air.drawing ? "#3ddc84" : "#ffffff";
+    ctx.beginPath(); ctx.arc(air.cursor.x, air.cursor.y, air.width() + 5, 0, 7); ctx.stroke();
+  }
+}
+function tick() {
+  if (!st.running) return;
+  raf = requestAnimationFrame(tick);
+  const v = $("video");
+  if (v.readyState < 2 || v.currentTime === lastVideoTime) return;
+  lastVideoTime = v.currentTime;
+
+  let lm = null;
+  try {
+    const res = landmarker.detectForVideo(v, performance.now());
+    if (res.landmarks && res.landmarks[0]) lm = res.landmarks[0].map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));  // mirrored view
+  } catch {}
+  const hand = !!lm, gesture = hand ? classify(lm) : null;
+
+  let progress = 0;
+  if (st.mode === "DRAW") { air.update(lm, true); builder.update(null, false); }
+  else {
+    air.update(null, false);
+    const [confirmed, p] = builder.update(gesture, hand); progress = p;
+    if (confirmed) handleGesture(confirmed);
+  }
+  drawHand(lm);
+
+  const g = gesture ? byKey[gesture] : null;
+  $("hudLabel").textContent = st.mode === "DRAW" ? (air.drawing ? "Drawing" : hand ? "Pinch to draw" : "Show one hand")
+    : g ? `${g.name}: ${g.word}` : hand ? "No gesture" : "Show one hand";
+  $("hudBar").style.width = `${Math.round(progress * 100)}%`;
+  markActive(st.mode === "WORDS" ? gesture : null);
+
+  const now = performance.now(), inst = 1000 / Math.max(now - lastFrame, 1); lastFrame = now;
+  fps = fps ? fps * 0.9 + inst * 0.1 : inst; $("hudFps").textContent = Math.round(fps);
+}
+$("btnStart").addEventListener("click", startCamera);
+
+/* ---------- boot ---------- */
+(async () => {
+  try { await loadConfig(); }
+  catch {
+    showCover("The Python backend is not running. Start it with: python web_server.py, then open http://localhost:8000", "Retry");
+    setCam("bad", "Backend offline"); return;
+  }
+  renderDictionary(); renderSentence(); logEvent("Ready");
+  await checkTts();
+})();
+</script>
+</body>
+</html>
